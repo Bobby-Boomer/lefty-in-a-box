@@ -73,8 +73,14 @@ UUID_RE='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 # Source 1 — every .voice_session file in or near this install.
 # Located with find, not a glob: an unmatched glob is fatal in zsh and expands
 # to a literal path in bash, and neither is a safe basis for deleting files.
+#
+# The trailing * matters (2026-12-04). brain.py now keys the session file by
+# working directory (.voice_session-<agent>) so two agents stop resuming each
+# other's conversation. Matching the bare name left every SECOND agent's live
+# session id out of the protected list, which is how a pruner archives the
+# transcript of a conversation that is still happening.
 sessions_from_files="$(
-    find "$SCRIPT_DIR" "$SCRIPT_DIR/.." "$HOME" -maxdepth 2 -name '.voice_session' -type f 2>/dev/null \
+    find "$SCRIPT_DIR" "$SCRIPT_DIR/.." "$HOME" -maxdepth 2 -name '.voice_session*' -type f 2>/dev/null \
         | sort -u \
         | while IFS= read -r f; do
             sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$f"
