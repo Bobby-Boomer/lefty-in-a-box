@@ -29,7 +29,51 @@ MOCK_PORT = 8778
 # the voice piece lives somewhere else. If the voice piece is not installed at
 # all, these files simply never exist and the screen sits at "idle" -- which is
 # correct, not an error.
-BUS_DIR = os.environ.get("LEFTY_BUS_DIR") or os.path.expanduser("~/lefty/voice-line")
+#
+# THE FAILURE THIS GUARDS, found 2026-12-04 on a client's Mac: this was a single
+# hardcoded ~/lefty/voice-line, but bin/voice-line.sh accepts EITHER
+# ~/lefty/voice-line OR <repo>/voice-line, and the second is the normal layout
+# after a plain clone. So the voice line wrote its state inside the repo while
+# the screen watched a folder that did not exist. Nothing errored: the server
+# started, the page loaded, the rain rendered, and it sat at "idle" forever
+# while the user talked to it. It reads as "the visualizer is broken" and sends
+# you hunting in the animation code, which is fine.
+#
+# So search the same candidates bin/voice-line.sh does, in the same order, and
+# prefer whichever one actually has a state file.
+def _find_bus_dir() -> str:
+    override = os.environ.get("LEFTY_BUS_DIR")
+    if override:
+        return os.path.expanduser(override)
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.expanduser("~/lefty/voice-line"),
+        os.path.join(os.path.dirname(here), "voice-line"),
+        os.path.expanduser("~/voice-line"),
+    ]
+    # A live voice line proves itself by having written a state file -- but take
+    # the FRESHEST one, not the first. A stale .voice_state left behind by an
+    # old run sticks forever at whatever it last said (one was found frozen at
+    # "speaking" from two months earlier), and picking first-match would hand
+    # the screen that corpse instead of the voice line actually running.
+    stamped = []
+    for c in candidates:
+        p = os.path.join(c, ".voice_state")
+        try:
+            stamped.append((os.path.getmtime(p), c))
+        except OSError:
+            pass
+    if stamped:
+        return max(stamped)[1]
+    # None running yet. Take the first that exists as a directory, so the first
+    # state file written lands where we are already looking.
+    for c in candidates:
+        if os.path.isdir(c):
+            return c
+    return candidates[0]
+
+
+BUS_DIR = _find_bus_dir()
 STATE_FILE = os.path.join(BUS_DIR, ".voice_state")
 WAVEFORM_FILE = os.path.join(BUS_DIR, ".voice_waveform")
 ALERT_FILE = os.path.join(BUS_DIR, ".voice_alert")

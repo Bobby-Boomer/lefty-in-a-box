@@ -19,6 +19,24 @@ PROFILE="${TMPDIR:-/tmp}/lefty-visualizer-chrome-profile"
 
 cd "$DIR" || exit 1
 
+# --- where the voice line keeps its state ---------------------------------
+# Deliberately NOT set here. server.py finds the voice-line folder itself, and
+# it picks the one with the FRESHEST .voice_state -- which is better than any
+# answer this script could give, because a launcher can only check which folders
+# exist, not which one is alive. Setting LEFTY_BUS_DIR from here would override
+# the smarter check with the dumber one. Export it yourself only to force a
+# non-standard location.
+#
+# THE FAILURE behind all of this, found 2026-12-04 on a client's Mac: the screen
+# watched a folder the voice line was not writing to, so it rendered perfectly
+# and sat at "idle" the whole time she was talking. Nothing errored anywhere. It
+# looks exactly like a broken visualizer and it is not one.
+#
+# ⚠ AND THE TRAP WHEN YOU FIX IT: the block below reuses a server that is
+# already warm on 8777, so a server started before this fix keeps the old
+# folder. Kill it first -- `pkill -f visualizer/server.py` -- or you will test
+# the fix against the bug.
+
 # --- python ---------------------------------------------------------------
 PY=""
 for candidate in python3 python; do

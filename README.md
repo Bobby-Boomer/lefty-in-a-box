@@ -175,6 +175,14 @@ It finds what you have, keeps what is yours, and upgrades the rest. It never del
 - **Lefty boots with no name, or says your `CLAUDE.md` is missing, or the browser dies with
   `error -11`** → [docs/icloud-offloading.md](docs/icloud-offloading.md). Your files are fine; iCloud
   took them off the disk. There is a guard in `bin/` that fixes it for good.
+- **The screen opens and looks perfect, but never reacts when you talk — it just sits at idle while
+  the voice line answers you normally.** Fixed in the screen as of 2026-12-04; `git pull` and relaunch.
+  The screen watches the voice line's state file, and it was only ever looking in one of the two places
+  the voice line can legitimately live. On the usual layout it was watching a folder that did not exist,
+  so nothing errored anywhere: server up, page up, animation running, state frozen at idle forever. It
+  now finds the voice line itself and picks whichever copy has the **freshest** state file.
+  **⚠ When you relaunch, the screen reuses a server already running on port 8777**, so kill the old one
+  first or you will test the fix against the bug: `pkill -f visualizer/server.py`.
 - **Your folders fill up with files ending in " 2", and iCloud never finishes syncing** →
   [docs/icloud-conflict-copies.md](docs/icloud-conflict-copies.md). A different problem from the one
   above: iCloud is trying to upload files while an app is still writing them, so it keeps both copies.
