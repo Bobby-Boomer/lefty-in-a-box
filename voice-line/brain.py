@@ -33,14 +33,26 @@ Rules for spoken output:
 """
 
 # Working directory — the folder the agent thinks in, which is where agent.md
-# and memory/ live.
+# and memory/ live. It is also what decides WHICH agent answers the line, since
+# the agent's whole identity comes from the boot file inside it.
 #
-# CRITICAL: this is derived, never hardcoded to anyone's personal folder. Until
-# 2026-09-25 it was "~/documents/Lefty", which exists on exactly one machine on
-# earth. Everywhere else the voice session started in a directory that was not
-# there, so the agent booted with no boot file and no memory and had no idea
-# why. The launchers pass --cwd explicitly; this is the belt to that braces.
-DEFAULT_CWD = str(Path(__file__).resolve().parent.parent)
+# CRITICAL: the fallback is derived, never hardcoded to anyone's personal
+# folder. Until 2026-09-25 it was "~/documents/Lefty", which exists on exactly
+# one machine on earth. Everywhere else the voice session started in a directory
+# that was not there, so the agent booted with no boot file and no memory and
+# had no idea why. The launchers pass --cwd explicitly; this is the belt to
+# those braces.
+#
+# WHY THE ENV VAR EXISTS (2026-11-21): a SECOND agent could not have its own
+# phone line without it. phone/server.py builds its Brain with no cwd, so every
+# phone line on the machine fell back to this one folder and answered as the
+# FIRST agent no matter which port you dialled — the second agent picked up and
+# introduced itself as its colleague. Set VOICE_AGENT_CWD in that agent's
+# launchd/service job to give it a line of its own.
+DEFAULT_CWD = os.path.expanduser(
+    os.environ.get("VOICE_AGENT_CWD")
+    or str(Path(__file__).resolve().parent.parent)
+)
 
 # What happens when a session rotates mid-conversation.
 #
@@ -69,7 +81,20 @@ we were".]
 # CRITICAL: query() is one-shot — without resume, every turn is a brand-new
 # session and the conversation cannot remember the sentence before it. We hold
 # the session id and thread it through every turn.
-SESSION_FILE = Path(__file__).with_name(".voice_session")
+#
+# PER AGENT, not per machine (2026-11-21). This used to be one shared
+# `.voice_session` beside brain.py. The moment a second agent gets its own phone
+# line, both lines write that same file and each one RESUMES THE OTHER'S
+# CONVERSATION — which from the outside reads exactly like the agent losing its
+# mind mid-call, not like a file collision. Keyed by the working directory name
+# so each agent gets its own file. Do not collapse this back to one path.
+def _session_file() -> Path:
+    base = Path(__file__).with_name(".voice_session")
+    slug = Path(DEFAULT_CWD).name.lower()
+    return base.with_name(f".voice_session-{slug}") if slug else base
+
+
+SESSION_FILE = _session_file()
 
 # A relaunch inside this window rejoins the same conversation. Past it, boot
 # fresh and let the vault carry the history — the vault is the memory, not the

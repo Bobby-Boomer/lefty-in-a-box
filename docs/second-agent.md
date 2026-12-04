@@ -100,6 +100,29 @@ Miss one and the new agent is invisible to the rest:
 2. **A row in `agent-bus/agents.md`.**
 3. **A bus check in its boot file.**
 
+## Giving the second agent its own phone line
+
+**The symptom:** you dial the second agent's number and the FIRST agent picks up. It greets you with
+the wrong name, knows the wrong projects, and reads the wrong boot file — but it answers cheerfully,
+so it looks like you misdialled rather than like a bug.
+
+**The cause:** `voice-line/phone/server.py` builds its brain with no working directory, so every
+phone line on the machine fell back to the same folder. The folder holds the boot file, and the boot
+file *is* the identity. One folder, one personality, however many numbers you point at it.
+
+**The fix:** set `VOICE_AGENT_CWD` to that agent's folder in its service job, then start its line.
+
+```sh
+VOICE_AGENT_CWD="$HOME/Documents/<second-agent>" voice-line/start.sh
+```
+
+> [!warning] **The second symptom, and it is the alarming one.** Both lines used to write one shared
+> `.voice_session` file, so each line would **resume the other's conversation** — you ask about one
+> project and it answers about a different one, mid-call. That reads as the agent losing its mind,
+> not as two processes sharing a file. The session file is now keyed per agent. If you wrote your own
+> housekeeping around `.voice_session`, match `.voice_session*` or it will skip every agent but the
+> first.
+
 ## Why `BUS_AGENT` has no default
 
 Because the version that had one was quietly wrong. It defaulted to the first agent's name, which is
