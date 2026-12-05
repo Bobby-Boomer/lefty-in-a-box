@@ -141,6 +141,17 @@ backup that quietly failed is worse than no backup:
 grep RESULT: logs/agent-backup-REPORT.txt    # want: ALL JOBS VERIFIED BY CHECKSUM
 ```
 
+> **"Checksum verified" does not mean "complete", and this one nearly shipped.** Under launchd,
+> rclone could see only **11 of a 413-file source** — privacy protection again — copied those 11,
+> and `rclone check --one-way` compared those same 11 against the remote and **passed**. The run
+> would have announced `ALL JOBS VERIFIED BY CHECKSUM` while backing up **3%** of the data.
+> **Checksums faithfully verify the files you were able to see.** So the script now records how
+> many files each source had last time and refuses to call a run verified if the count collapses
+> by more than 20%, or drops to zero. A real mass deletion trips it too — which is the right
+> outcome, because that also deserves a human look.
+>
+> **Run it once from a normal terminal first** to establish the baseline with full visibility.
+
 ## If you schedule anything on macOS, read this
 
 **launchd is fenced out of `~/Documents`, `~/Desktop` and `~/Downloads`, in two different ways,
