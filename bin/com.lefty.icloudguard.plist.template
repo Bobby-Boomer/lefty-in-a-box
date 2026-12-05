@@ -3,29 +3,43 @@
 <!--
   icloud-guard, FULL sweep, once a day at 08:15. macOS only.
 
-  WHY THIS EXISTS ALONGSIDE THE SESSION HOOK:
-  The SessionStart hook in ~/.claude/settings.json runs the same script in 'fast' scope — identity,
-  tools and memory, well under a second, so nothing waits to boot. 'full' also sweeps every agent
-  WORK folder, which takes ~25s and is too slow to put in an agent's startup path.
-  It matters because the fast set reported "clean" on every session for 18 days while an agent's
-  work product was offloaded and unopenable. The memory was inside the fence; the work was not.
-  Only the full run is patient enough to declare a file lost, and only it escalates.
+  ============================================================================
+  YOU PROBABLY DO NOT NEED THIS FILE. READ THIS FIRST.
+  ============================================================================
+  If your agent folders live under ~/Documents — the normal case — this
+  scheduled job IS BLIND and this file is the wrong tool.
+
+  Measured 2026-12-05: launchd cannot ENUMERATE ~/Documents. macOS privacy
+  protection lets it stat a path handed to it explicitly, but a glob of
+  ~/Documents/*/ returns the LITERAL UNEXPANDED PATTERN and `find` inside those
+  folders returns ZERO files. The job ran, swept nothing, and logged "clean".
+  A guard that is blind and cheerful is strictly worse than no guard.
+
+  THE FIX IS TO USE NO SCHEDULED JOB AT ALL. icloud-guard.sh now defaults to
+  LEFTY_GUARD_SCOPE=auto: it runs fast on every session and promotes itself to
+  the deep sweep once per calendar day. The SessionStart hook runs inside Claude
+  Code, which DOES have Documents access. One line in settings.json, no plist,
+  no permission grants. That is the supported path.
+
+  The script has a blindness canary and will exit 1 rather than report "clean",
+  so if you do install this and it is fenced out, it tells you.
+
+  USE THIS FILE ONLY IF your agent folders are NOT under ~/Documents (and not
+  under ~/Desktop or ~/Downloads), OR you have granted Full Disk Access:
+  System Settings > Privacy & Security > Full Disk Access.
 
   INSTALL:
     1. Replace __BIN__ with the absolute path to this kit's bin/ directory.
     2. Replace __AGENTS_ROOT__ with the folder that CONTAINS your agent folders
-       (the parent of this install). Delete that key entirely to accept the default.
+       (the parent of this install). Delete that key entirely for the default.
     3. Save as ~/Library/LaunchAgents/com.lefty.icloudguard.plist
     4. launchctl load ~/Library/LaunchAgents/com.lefty.icloudguard.plist
 
-  THREE TRAPS, all paid for on the original machine:
-    * The script path must contain NO SPACES if you switch this to "zsh -lc" style invocation.
-    * launchd cannot WRITE to ~/Documents, ~/Desktop or ~/Downloads (macOS privacy protection),
-      though it can still READ them. Keep LEFTY_LOG_DIR out of those folders or this job will do
-      its work and silently record none of it.
-    * Give the job Full Disk Access if your agent folders live under ~/Documents, or the sweep
-      will find nothing and cheerfully report "clean". A blind guard is worse than no guard.
-      System Settings > Privacy & Security > Full Disk Access.
+  TWO MORE TRAPS, both paid for on the original machine:
+    * The script path must contain NO SPACES if you switch this to "zsh -lc".
+    * launchd cannot WRITE to ~/Documents, ~/Desktop or ~/Downloads either,
+      though it CAN read them. Keep LEFTY_LOG_DIR out of those folders, or this
+      job does its work and silently records none of it.
 -->
 <plist version="1.0">
 <dict>

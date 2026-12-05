@@ -94,12 +94,47 @@ jobs=()
 [ -f "$ROOT/CLAUDE.md" ]    && jobs+=("$ROOT/CLAUDE.md|claude-md")
 [ -f "$HOME/CLAUDE.md" ]    && jobs+=("$HOME/CLAUDE.md|home-claude-md")
 
+# AGENT FOLDERS. Enumeration first, explicit list as the fallback.
+#
+# WHY THERE IS A FALLBACK — measured 2026-12-05:
+# A launchd job CANNOT ENUMERATE ~/Documents. macOS privacy protection lets it stat a path handed
+# to it explicitly, but a glob of ~/Documents/*/ comes back as the literal unexpanded pattern and
+# `find` inside returns zero files. The first scheduled run therefore queued 4 jobs instead of 12
+# and reported success. A backup that silently covers a third of what you think it does is the
+# most dangerous kind of backup. So if enumeration fails, fall back to LEFTY_AGENT_DIRS
+# (colon-separated, set in the plist) — and if that is missing too, SAY SO loudly.
+enumerated=0
 if [ -d "$AGENTS_ROOT" ]; then
   for d in "$AGENTS_ROOT"/*/; do
+    [ -d "$d" ] || continue                              # unexpanded glob = enumeration denied
     [ -f "${d}CLAUDE.md" ] || [ -f "${d}agent.md" ] || continue
-    [ "$(cd "${d%/}" && pwd)" = "$ROOT" ] && continue    # this install is already queued above
+    enumerated=$((enumerated + 1))
+    [ "$(cd "${d%/}" && pwd)" = "$ROOT" ] && continue     # this install is already queued above
     jobs+=("${d%/}|agents/$(basename "${d%/}")")
   done
+fi
+
+fails=0
+if [ "$enumerated" -eq 0 ]; then
+  say "NOTE: could not enumerate $AGENTS_ROOT (on macOS, launchd cannot list ~/Documents)."
+  if [ -n "${LEFTY_AGENT_DIRS:-}" ]; then
+    say "      using the explicit LEFTY_AGENT_DIRS list instead."
+    OLDIFS="$IFS"; IFS=':'
+    for d in $LEFTY_AGENT_DIRS; do
+      IFS="$OLDIFS"
+      [ -n "$d" ] || continue
+      [ -d "$d" ] || { say "      MISSING, skipped: $d"; continue; }
+      [ "$(cd "$d" && pwd)" = "$ROOT" ] || jobs+=("$d|agents/$(basename "$d")")
+      IFS=':'
+    done
+    IFS="$OLDIFS"
+    # NOTE: a STALE list is invisible here. Add a new agent to LEFTY_AGENT_DIRS the day you
+    # create it, or it is simply not backed up and nothing will tell you.
+  else
+    say "      *** AND LEFTY_AGENT_DIRS IS NOT SET — NO agent work folders are in this backup."
+    say "      *** Set LEFTY_AGENT_DIRS in the plist, or this backup covers memory only."
+    fails=$((fails + 1))
+  fi
 fi
 
 if [ "${#jobs[@]}" -eq 0 ]; then
@@ -108,7 +143,6 @@ if [ "${#jobs[@]}" -eq 0 ]; then
 fi
 say "jobs: ${#jobs[@]}"
 
-fails=0
 for job in "${jobs[@]}"; do
   SRC="${job%%|*}"
   DST="${job##*|}"

@@ -14,15 +14,27 @@
     3. Replace __REMOTE__ with your rclone destination, e.g. gdrive:MyAgentBackup
     4. Replace __AGENTS_ROOT__ with the folder that CONTAINS your agent folders, or delete
        that key to accept the default (the parent of this install).
-    5. Save as ~/Library/LaunchAgents/com.lefty.agentbackup.plist
-    6. launchctl load ~/Library/LaunchAgents/com.lefty.agentbackup.plist
+    5. Replace __AGENT_DIRS__ with a COLON-SEPARATED list of your actual agent folders.
+       Read the next paragraph before you skip this — on macOS it is not optional.
+    6. Save as ~/Library/LaunchAgents/com.lefty.agentbackup.plist
+    7. launchctl load ~/Library/LaunchAgents/com.lefty.agentbackup.plist
 
-  TWO TRAPS, both paid for on the original machine:
-    * launchd cannot WRITE to ~/Documents, ~/Desktop or ~/Downloads (macOS privacy protection),
-      though it can still READ them. Keep LEFTY_LOG_DIR out of those folders, or the backup will
-      run correctly and record nothing — which looks identical to a job that never started.
-    * Give the job Full Disk Access if the folders you are backing up live under ~/Documents:
-      System Settings > Privacy & Security > Full Disk Access.
+  THREE TRAPS, all paid for on the original machine, all measured 2026-12-05:
+
+    * launchd cannot ENUMERATE ~/Documents. A glob of ~/Documents/*/ comes back as the literal
+      unexpanded pattern, so the job cannot DISCOVER your agent folders even though it can read
+      them once told their exact paths. The first run queued 4 jobs instead of 12 and reported
+      success. A backup that silently covers a third of what you think it does is the most
+      dangerous kind. THAT IS WHY LEFTY_AGENT_DIRS EXISTS — set it, or get a memory-only backup.
+      The script says so loudly when the list is missing. It CANNOT tell when the list is merely
+      STALE, so add a new agent to it the day you create that agent.
+
+    * launchd cannot WRITE to ~/Documents, ~/Desktop or ~/Downloads either, though it CAN read
+      them. Keep LEFTY_LOG_DIR out of those folders, or the backup runs correctly and records
+      nothing — which looks identical to a job that never started.
+
+    * Granting Full Disk Access (System Settings > Privacy & Security) fixes both of the above if
+      you would rather have discovery than maintain a list.
 
   Check it worked:  grep RESULT: <your log dir>/agent-backup-REPORT.txt
   Anything other than "ALL JOBS VERIFIED BY CHECKSUM" means you do not have a backup yet.
@@ -44,6 +56,10 @@
         <string>__REMOTE__</string>
         <key>LEFTY_AGENTS_ROOT</key>
         <string>__AGENTS_ROOT__</string>
+        <!-- Colon-separated, absolute. Required on macOS if your agent folders are under
+             ~/Documents, because launchd cannot discover them. KEEP IT CURRENT. -->
+        <key>LEFTY_AGENT_DIRS</key>
+        <string>__AGENT_DIRS__</string>
     </dict>
 
     <key>StartCalendarInterval</key>
