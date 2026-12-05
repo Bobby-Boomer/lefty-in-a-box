@@ -48,10 +48,28 @@ ROOT="$(cd "$HERE/.." && pwd)"
 LOG="${LEFTY_LOG_DIR:-$ROOT/logs}/icloud-guard.log"
 mkdir -p "$(dirname "$LOG")" 2>/dev/null
 
-# SCOPE. 'fast' is identity + tools + memory and takes well under a second; 'full' also sweeps
-# every agent work folder. Session start uses fast so nothing waits to boot; the daily launchd
-# job uses full. Only 'full' is patient enough to declare a file lost — see trap 3 above.
-SCOPE="${LEFTY_GUARD_SCOPE:-fast}"
+# SCOPE. 'fast' is identity + tools + memory (well under a second). 'full' also sweeps every
+# agent work folder. 'auto' — the default — is fast, but promotes itself to full once per day.
+#
+# WHY 'auto' EXISTS INSTEAD OF A SCHEDULED JOB — measured 2026-12-05, and this is the whole design:
+# A launchd job CANNOT ENUMERATE ~/Documents. macOS privacy protection lets it stat a path it is
+# handed explicitly, but a glob of ~/Documents/*/ comes back as the LITERAL UNEXPANDED PATTERN and
+# `find` inside those folders returns ZERO files. So the scheduled deep sweep found nothing at all
+# and logged "clean" — a guard that is blind and cheerful, which is strictly worse than no guard.
+# The SessionStart hook runs inside Claude Code, which DOES have Documents access. So the deep
+# sweep belongs there, paid once a day rather than every session, and needs no permission grants.
+SCOPE="${LEFTY_GUARD_SCOPE:-auto}"
+
+STAMP_DIR="$(dirname "$LOG")"
+FULL_STAMP="$STAMP_DIR/.icloud-guard-last-full"
+if [ "$SCOPE" = "auto" ]; then
+  if [ "$(cat "$FULL_STAMP" 2>/dev/null)" = "$(date '+%Y-%m-%d')" ]; then
+    SCOPE="fast"
+  else
+    SCOPE="full"
+    date '+%Y-%m-%d' >"$FULL_STAMP" 2>/dev/null
+  fi
+fi
 
 # Where your agents keep their work. One folder per agent, each with its own CLAUDE.md.
 # Defaults to the parent of this install, which is where a second agent normally lands.
@@ -85,9 +103,22 @@ done
 work_dirs=()
 if [ "$SCOPE" = "full" ] && [ -d "$AGENTS_ROOT" ]; then
   for d in "$AGENTS_ROOT"/*/; do
+    [ -d "$d" ] || continue      # unexpanded glob = enumeration denied; see the canary below
     [ -f "${d}CLAUDE.md" ] || [ -f "${d}agent.md" ] || continue
     work_dirs+=("${d%/}")
   done
+
+  # BLINDNESS CANARY. In full scope, finding no agent folders at all almost always means we are
+  # being denied directory enumeration, not that the machine is empty. Reporting "clean" from
+  # here is the single worst thing this script could do, so it refuses to and exits non-zero.
+  if [ "${#work_dirs[@]}" -eq 0 ]; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S')  [full] CANNOT SEE $AGENTS_ROOT — no agent folders found." >>"$LOG"
+    echo "icloud-guard: BLIND — could not enumerate $AGENTS_ROOT, so this sweep proves nothing." >&2
+    echo "  Running from launchd? launchd cannot list ~/Documents. Use the SessionStart hook" >&2
+    echo "  (LEFTY_GUARD_SCOPE=auto), or grant the job Full Disk Access." >&2
+    echo "  Agent folders somewhere else? Set LEFTY_AGENTS_ROOT." >&2
+    exit 1
+  fi
 fi
 
 # Paths inside a work folder that stay offloadable. Dependencies, caches and build output are all

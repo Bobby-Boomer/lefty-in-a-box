@@ -53,10 +53,25 @@ to rescue. It runs in two scopes, and **you want both**:
 | `fast` (default) | identity, tools, memory | well under a second | `SessionStart` hook |
 | `full` | **adds every agent work folder** | ~25s | daily launchd job |
 
-**Do not skip `full`.** The fast set is what keeps your agent *itself* intact, and it will report
-`clean` forever while the work your agent produced is quietly unopenable — that is exactly what
-happened on the machine this came from. Protecting who the agent is but not what it made is half a
-fence. Schedule it with `bin/com.lefty.icloudguard.plist.template`.
+**You get both from one line, and you do not need a scheduled job.** The default scope is `auto`:
+fast on every session, promoting itself to the deep sweep **once per calendar day**. Just wire the
+hook below and you are done.
+
+**Do not skip the deep sweep.** The fast set is what keeps your agent *itself* intact, and it will
+report `clean` forever while the work your agent produced is quietly unopenable — that is exactly
+what happened on the machine this came from, for eighteen days. Protecting who the agent is but not
+what it made is half a fence.
+
+> **Why `auto` and not a nightly launchd job?** Because a launchd job **cannot see `~/Documents`**.
+> macOS privacy protection lets it stat a path you hand it explicitly, but a glob of
+> `~/Documents/*/` returns the literal unexpanded pattern and `find` inside those folders returns
+> **zero files**. The scheduled sweep ran, swept nothing, and logged `clean`. **A guard that is
+> blind and cheerful is strictly worse than no guard.** The `SessionStart` hook runs inside Claude
+> Code, which *does* have Documents access — so that is where the deep sweep belongs.
+> The script now has a **blindness canary**: in `full` scope, finding zero agent folders makes it
+> exit `1` with an explanation instead of claiming everything is fine.
+> `bin/com.lefty.icloudguard.plist.template` still ships, for agent folders that live outside the
+> protected directories or installs that have granted Full Disk Access. Read its header first.
 
 `full` sweeps every folder next to your install that has a `CLAUDE.md` or `agent.md` in it, so a new
 agent is covered the day you create it. It only pins files **under 5 MiB** and skips
@@ -126,17 +141,33 @@ backup that quietly failed is worse than no backup:
 grep RESULT: logs/agent-backup-REPORT.txt    # want: ALL JOBS VERIFIED BY CHECKSUM
 ```
 
-## If you schedule either job on macOS, read this
+## If you schedule anything on macOS, read this
 
-Two things will make a scheduled job lie to you:
+**launchd is fenced out of `~/Documents`, `~/Desktop` and `~/Downloads`, in two different ways,
+and both failures look like success.** All of this was measured on 2026-12-05, in one afternoon,
+by shipping it wrong first.
 
-1. **launchd cannot WRITE to `~/Documents`, `~/Desktop` or `~/Downloads`** — macOS privacy
-   protection — **but it can still READ them.** A job pointed at a log file in one of those folders
-   does all its work and records none of it, which looks exactly like a job that never ran. Keep
-   `LEFTY_LOG_DIR` out of those folders.
-2. **Grant the job Full Disk Access** if the folders you are sweeping live under `~/Documents`, or
-   `find` returns nothing and the guard cheerfully reports `clean`. **A blind guard is worse than
-   no guard.** System Settings → Privacy & Security → Full Disk Access.
+1. **It cannot WRITE there — but it CAN read.** A job pointed at a log file in one of those folders
+   does all its work and records none of it: `Operation not permitted` on every line while the
+   actual transfer succeeds. That looks exactly like a job that never ran. Keep `LEFTY_LOG_DIR`
+   out of those folders — `~/Library/...` is fine.
+2. **It cannot ENUMERATE there.** A glob of `~/Documents/*/` comes back as the **literal
+   unexpanded pattern**, and `find` inside those folders returns **zero files** — while
+   `[ -f ~/Documents/Foo/CLAUDE.md ]` on an explicit path still returns true. So a scheduled job
+   cannot *discover* anything; it can only visit paths you hand it. This is why
+   `agent-backup.sh` takes `LEFTY_AGENT_DIRS` as an explicit colon-separated list, and why
+   `icloud-guard.sh` prefers to run from the session hook instead.
+
+Two defences, both of which this kit now applies:
+
+- **Fail loud, never silent.** `icloud-guard.sh` exits `1` with an explanation if it swept no agent
+  folders. `agent-backup.sh` marks the run NOT VERIFIED if it could neither enumerate nor find a
+  list. **Silence must never be able to mean "all clear".**
+- **Granting Full Disk Access** (System Settings → Privacy & Security) lifts both restrictions, if
+  you prefer discovery over maintaining a list.
+
+> **A stale list is still invisible.** Nothing can tell you that `LEFTY_AGENT_DIRS` is missing an
+> agent you added last week. Update it the day you create an agent.
 
 ## Why it runs every session
 
