@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  icloud-guard, FULL sweep, once a day at 08:15. macOS only.
+
+  WHY THIS EXISTS ALONGSIDE THE SESSION HOOK:
+  The SessionStart hook in ~/.claude/settings.json runs the same script in 'fast' scope — identity,
+  tools and memory, well under a second, so nothing waits to boot. 'full' also sweeps every agent
+  WORK folder, which takes ~25s and is too slow to put in an agent's startup path.
+  It matters because the fast set reported "clean" on every session for 18 days while an agent's
+  work product was offloaded and unopenable. The memory was inside the fence; the work was not.
+  Only the full run is patient enough to declare a file lost, and only it escalates.
+
+  INSTALL:
+    1. Replace __BIN__ with the absolute path to this kit's bin/ directory.
+    2. Replace __AGENTS_ROOT__ with the folder that CONTAINS your agent folders
+       (the parent of this install). Delete that key entirely to accept the default.
+    3. Save as ~/Library/LaunchAgents/com.lefty.icloudguard.plist
+    4. launchctl load ~/Library/LaunchAgents/com.lefty.icloudguard.plist
+
+  THREE TRAPS, all paid for on the original machine:
+    * The script path must contain NO SPACES if you switch this to "zsh -lc" style invocation.
+    * launchd cannot WRITE to ~/Documents, ~/Desktop or ~/Downloads (macOS privacy protection),
+      though it can still READ them. Keep LEFTY_LOG_DIR out of those folders or this job will do
+      its work and silently record none of it.
+    * Give the job Full Disk Access if your agent folders live under ~/Documents, or the sweep
+      will find nothing and cheerfully report "clean". A blind guard is worse than no guard.
+      System Settings > Privacy & Security > Full Disk Access.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lefty.icloudguard</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__BIN__/icloud-guard.sh</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>LEFTY_GUARD_SCOPE</key>
+        <string>full</string>
+        <key>LEFTY_AGENTS_ROOT</key>
+        <string>__AGENTS_ROOT__</string>
+    </dict>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>8</integer>
+        <key>Minute</key>
+        <integer>15</integer>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/icloudguard.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/icloudguard.err</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>
