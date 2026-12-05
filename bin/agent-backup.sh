@@ -143,10 +143,47 @@ if [ "${#jobs[@]}" -eq 0 ]; then
 fi
 say "jobs: ${#jobs[@]}"
 
+# COVERAGE BASELINE — the safeguard against the worst failure mode this script has.
+#
+# THE TRAP, measured 2026-12-05, and checksum verification does NOT catch it:
+# Under launchd, rclone could see only 11 of a 413-file source, because macOS privacy protection
+# blocks DIRECTORY ENUMERATION of ~/Documents. It copied those 11, and then
+# `rclone check --one-way` compared those same 11 against the remote and PASSED. The run would
+# have printed "ALL JOBS VERIFIED BY CHECKSUM" while backing up 3% of the data.
+# Checksums cannot save you here: they faithfully verify the files you were able to see. The only
+# defence is to notice that you are seeing fewer files than last time.
+#
+# A genuine mass deletion trips this too, which is correct — a sudden 80% drop in a backup source
+# deserves a human look either way.
+STATE="$LOGDIR/agent-backup-coverage.tsv"
+touch "$STATE" 2>/dev/null
+NEW_STATE="$(mktemp -t agentbackup 2>/dev/null)" || NEW_STATE="$LOGDIR/.coverage.new"
+: >"$NEW_STATE"
+
 for job in "${jobs[@]}"; do
   SRC="${job%%|*}"
   DST="${job##*|}"
   say "--- $DST  <-  $SRC"
+
+  if [ -d "$SRC" ]; then
+    seen=$(find "$SRC" -type f 2>/dev/null | wc -l | tr -d ' ')
+    prev=$(awk -F'\t' -v k="$DST" '$1==k {print $2}' "$STATE" 2>/dev/null | tail -1)
+    printf '%s\t%s\n' "$DST" "$seen" >>"$NEW_STATE"
+    say "    sees $seen files${prev:+ (last run: $prev)}"
+
+    if [ "$seen" -eq 0 ]; then
+      say "    *** BLIND — the directory exists but enumerates to ZERO files. This is not a backup."
+      say "    *** On macOS that means no Full Disk Access for this job. Skipped, NOT verified."
+      fails=$((fails + 1))
+      continue
+    fi
+    if [ -n "$prev" ] && [ "$prev" -gt 20 ] && [ "$((seen * 5))" -lt "$((prev * 4))" ]; then
+      say "    *** COVERAGE COLLAPSE — $seen files now vs $prev last run (>20% drop)."
+      say "    *** Visibility restricted, or a lot was deleted. Skipped, NOT verified."
+      fails=$((fails + 1))
+      continue
+    fi
+  fi
 
   if [ -f "$SRC" ]; then
     rclone copy "$SRC" "$REMOTE/$DST" --checksum --retries 5 \
@@ -174,6 +211,15 @@ for job in "${jobs[@]}"; do
     fails=$((fails + 1))
   fi
 done
+
+# Only promote the new counts to the baseline when nothing was skipped, so a blind run cannot
+# quietly lower the bar it will be judged against next time.
+if [ "$fails" -eq 0 ]; then
+  mv -f "$NEW_STATE" "$STATE" 2>/dev/null && say "coverage baseline updated."
+else
+  rm -f "$NEW_STATE" 2>/dev/null
+  say "coverage baseline NOT updated — a blind run must not become the new normal."
+fi
 
 say "remote now holds: $(rclone size "$REMOTE" 2>/dev/null | grep -v NOTICE | tr '\n' ' ')"
 
