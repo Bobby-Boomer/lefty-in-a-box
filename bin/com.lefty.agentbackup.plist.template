@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  agent-backup, once a day at 02:30. macOS only (use cron or a systemd timer on Linux).
+
+  WHY IT IS A SCHEDULED JOB AND NOT SOMETHING YOUR AGENT RUNS:
+  A long transfer started from inside an agent session DIES when that session's process group is
+  torn down. `nohup` does not save it — this was measured: a copy got 4 files into 83 and stopped.
+  launchd survives session teardown, terminal closes and the agent exiting.
+
+  INSTALL:
+    1. rclone config          # set up a remote first; this job is useless without one
+    2. Replace __BIN__ with the absolute path to this kit's bin/ directory.
+    3. Replace __REMOTE__ with your rclone destination, e.g. gdrive:MyAgentBackup
+    4. Replace __AGENTS_ROOT__ with the folder that CONTAINS your agent folders, or delete
+       that key to accept the default (the parent of this install).
+    5. Save as ~/Library/LaunchAgents/com.lefty.agentbackup.plist
+    6. launchctl load ~/Library/LaunchAgents/com.lefty.agentbackup.plist
+
+  TWO TRAPS, both paid for on the original machine:
+    * launchd cannot WRITE to ~/Documents, ~/Desktop or ~/Downloads (macOS privacy protection),
+      though it can still READ them. Keep LEFTY_LOG_DIR out of those folders, or the backup will
+      run correctly and record nothing — which looks identical to a job that never started.
+    * Give the job Full Disk Access if the folders you are backing up live under ~/Documents:
+      System Settings > Privacy & Security > Full Disk Access.
+
+  Check it worked:  grep RESULT: <your log dir>/agent-backup-REPORT.txt
+  Anything other than "ALL JOBS VERIFIED BY CHECKSUM" means you do not have a backup yet.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lefty.agentbackup</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__BIN__/agent-backup.sh</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>LEFTY_BACKUP_REMOTE</key>
+        <string>__REMOTE__</string>
+        <key>LEFTY_AGENTS_ROOT</key>
+        <string>__AGENTS_ROOT__</string>
+    </dict>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>2</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/agentbackup.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/agentbackup.err</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>LowPriorityIO</key>
+    <true/>
+    <key>Nice</key>
+    <integer>5</integer>
+</dict>
+</plist>
