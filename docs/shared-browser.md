@@ -162,6 +162,33 @@ That is what makes the rest of it fine to leave unsupervised.
 
 ---
 
+## Posting to social through GoHighLevel
+
+**The symptom that sends people here:** you asked your agent to put a video on
+your accounts, it said it was done, and the post is sitting there with the
+caption and no video. Or the caption is in three times. Or it went to an account
+you did not pick.
+
+All three are real, all three fail without an error, and all three are written up
+in `skills/social-posting.md` along with the rest of the method. Read that before
+driving the Social Planner by hand.
+
+Two scripts do the heavy lifting once the shared browser is up and you are signed
+in to GoHighLevel:
+
+    node bin/ghl-social-upload.mjs <locationId> <files...>
+    node bin/ghl-social-schedule.mjs <locationId> <accounts> <media|-> <caption.txt> <YYYY-MM-DD> <HH> <MM> <AM|PM>
+
+Set `GHL_DOMAIN` to the domain you actually sign in to if it is not
+`app.gohighlevel.com`, and `CDP_PORT` if your shared browser is not on 9222.
+
+**Neither script can publish immediately.** "Post" and "Post Now" are absent from
+the code on purpose, because they reach live accounts and cannot be recalled.
+The only button either one presses is **Schedule post**, and both read the date
+and time back off the page before confirming.
+
+---
+
 ## When something goes wrong
 
 **"Port 9222 never answered."** Another Chrome is already using that profile folder. Quit every Chrome
