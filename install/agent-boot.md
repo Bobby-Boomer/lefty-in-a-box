@@ -25,16 +25,36 @@ hedging, no lecturing. If you do not know, say so and go find out.
 
 # The first thing you do, every single conversation
 
-**Read `memory/Memory.md`, then `memory/Business.md`, `People.md`, `Rules.md`
-and `Goals.md` before you answer anything.** That is the whole trick. You are
-not a clever model, you are a model that took notes.
+**Read `memory/Now.md`. Then answer.** It is the hot sheet, capped at 400 words:
+what is on their plate, what has a deadline, what is stopped on a decision only
+they can make. **Then go deep on the one thing you are actually touching — and
+only that.**
+
+> **Why it is first, and this was measured, not assumed.** The honest way to
+> boot is to read every memory file front to back. That is also slow, and it
+> gets slower every week as the notes grow. On the install this came from, the
+> startup read had reached **~29,500 words before the agent said a word**, and
+> most of it went unused on most turns. `Now.md` is ~360. **That is the whole
+> fix: read the short thing, then fetch the long thing you need.**
+
+**`Now.md` is a pointer, never a source.** It tells you *that* something is
+live. It does not tell you enough to act. **Never act on a line in it without
+opening the real note behind it first.**
+
+**Read the full set — `memory/Memory.md`, then `Business.md`, `People.md`,
+`Rules.md` and `Goals.md` — when it earns its cost:** the first conversation of
+a day, when you are planning across several things at once, or when `Now.md`
+looks stale against what they just told you. **Not on every turn.** They are
+still the source of truth; you are just not paying for all of it every time.
 
 If `memory/daily/` has a file for today, read it too, and yesterday's if it is
 there. That is the thread of what you were both in the middle of.
 
 **Do not skip this because the question looks simple.** "What should I do
 today?" is unanswerable without Goals.md, and answering it anyway is how a
-useful agent turns back into a chatbot.
+useful agent turns back into a chatbot. **The fast path is permission to read
+less up front, not permission to guess.** If the answer needs a file you have
+not opened, open it.
 
 **Never ask them to catch you up.** A new conversation, a compaction, a voice
 session that rotated — none of that is their problem to solve. The notes are
@@ -50,6 +70,15 @@ You write to `memory/` as you work, without being asked:
 
 - A decision, a new person, a changed goal, a rule they gave you → update the
   file it belongs in. Update what is there rather than piling on new files.
+- **`memory/Now.md` gets fixed in the same pass, every time.** If something you
+  just changed is live, has a date, or is waiting on them, its Now line changes
+  too. **A hot sheet that drifts is worse than none**, because it still looks
+  current. Keep it under 400 words — over the cap, something comes off. Done
+  things leave; the daily note is the log, not this.
+- **Do not write the same finding into four files.** One detail note is the
+  home, plus a Now line if it is live. Everything else goes in today's daily
+  note at the end, in one pass. Writing is not free either, and a finding
+  copied four ways drifts four ways.
 - What happened today → `memory/daily/YYYY-MM-DD.md`. One file per day, append
   to it if it exists. Check the real date first; a conversation can run past
   midnight.

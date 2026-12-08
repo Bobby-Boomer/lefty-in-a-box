@@ -172,6 +172,15 @@ It finds what you have, keeps what is yours, and upgrades the rest. It never del
 
 ## If something looks wrong
 
+- **It takes forever before it says anything, and it keeps getting worse** →
+  [docs/slow-first-answer.md](docs/slow-first-answer.md). It is not the model and it is not your
+  machine. Your agent reads `memory/` before it answers, which is the right rule, but those notes grow
+  every day and nothing was trimming how much it read up front. Measured on a real install: the
+  startup read had reached **~29,500 words before the first word came out**, and most of it went
+  unused. The fix is `memory/Now.md`, a **400-word hot sheet it reads first**, then it opens the long
+  notes only for the thing it is actually working on. Took that install to ~360 words.
+  **⚠ `agent.md` at the repo root is YOUR copy and `git pull` will not touch it.** If the boot still
+  reads everything after you pull, that is why — the new rule is in `install/agent-boot.md`.
 - **Lefty boots with no name, or says your `CLAUDE.md` is missing, or the browser dies with
   `error -11`** → [docs/icloud-offloading.md](docs/icloud-offloading.md). Your files are fine; iCloud
   took them off the disk. There is a guard in `bin/` that fixes it for good.

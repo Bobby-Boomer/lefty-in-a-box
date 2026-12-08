@@ -10,6 +10,7 @@ whole trick. It is not a clever model, it is a model that took notes.
 
 | File | What it holds |
 |---|---|
+| `Now.md` | **The hot sheet. Read first, capped at 400 words.** What is on your plate, what has a deadline, what is waiting on you. A pointer to the others, never a replacement |
 | [[Business]] | What you do, who it is for, what you are building |
 | [[People]] | Everyone the agent will hear about, and who they are |
 | [[Rules]] | What it must never do without asking you first |
