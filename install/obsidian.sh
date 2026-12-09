@@ -18,6 +18,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VAULT="$ROOT/memory"
 VAULT_ONLY="${1:-}"
 
+# --yes / --no, so the setup wizard never has to pipe an answer in.
+# WHY: a piped y/N is unreliable on Windows (see obsidian.cmd), and a swallowed
+# line reads as "no" — Obsidian silently does not get installed and nobody finds
+# out until the member cannot open their notes. Kept identical on both platforms
+# so the wizard has one way of doing this, not two.
+# --no is a synonym for --vault-only. With no argument it still asks.
+ANSWER_ARG=""
+case "$VAULT_ONLY" in
+  --yes) ANSWER_ARG="y" ;;
+  --no)  VAULT_ONLY="--vault-only" ;;
+esac
+
 say() { echo "  $1"; }
 
 # ── Is it already here? ─────────────────────────────────────────────────────
@@ -40,8 +52,13 @@ else
   echo ""
   echo "  It is about a 150 MB download and takes a minute or two."
   echo ""
-  printf "  Install it? [y/N]: "
-  read -r ANSWER
+  if [ -n "$ANSWER_ARG" ]; then
+    ANSWER="$ANSWER_ARG"
+    say "Installing Obsidian (about 150 MB)..."
+  else
+    printf "  Install it? [y/N]: "
+    read -r ANSWER
+  fi
   case "$ANSWER" in
     [Yy]*)
       if command -v brew >/dev/null 2>&1; then
