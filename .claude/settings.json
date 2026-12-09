@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(bash install/preflight.sh:*)",
+      "Bash(bash install/personalize.sh:*)",
+      "Bash(bash install/obsidian.sh:*)",
+      "Bash(bash install/make-project-folders.sh:*)",
+      "Bash(bash install/shortcuts.sh:*)",
+      "Bash(bash install/finish-setup.sh:*)",
+      "Bash(./install/preflight.sh:*)",
+      "Bash(./install/personalize.sh:*)",
+      "Bash(./install/obsidian.sh:*)",
+      "Bash(./install/make-project-folders.sh:*)",
+      "Bash(./install/shortcuts.sh:*)",
+      "Bash(./install/finish-setup.sh:*)",
+      "Bash(bash voice-line/install.sh:*)",
+      "Bash(./voice-line/install.sh:*)",
+      "Bash(bash bin/visualizer.sh:*)",
+      "Bash(./bin/visualizer.sh:*)",
+      "Bash(bash bin/voice-line.sh:*)",
+      "Bash(./bin/voice-line.sh:*)"
+    ],
+    "deny": [
+      "Bash(sudo:*)",
+      "Bash(rm -rf /*)",
+      "Bash(rm -rf ~*)",
+      "Bash(diskutil:*)",
+      "Bash(mkfs:*)",
+      "Bash(dd if=:*)"
+    ]
+  }
+}
