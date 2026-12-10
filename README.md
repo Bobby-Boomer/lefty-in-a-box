@@ -197,6 +197,12 @@ It finds what you have, keeps what is yours, and upgrades the rest. It never del
   above: iCloud is trying to upload files while an app is still writing them, so it keeps both copies.
   Usually a browser profile left somewhere iCloud syncs. **A duplicate sitting next to a source file is
   how the wrong version ships**, so it is worth fixing rather than ignoring.
+- **Your whole Mac has gone slow and Activity Monitor blames the browser** → same page,
+  [docs/icloud-conflict-copies.md](docs/icloud-conflict-copies.md). This is the late stage of the one
+  above, and it does not look like it: check whether `fileproviderd`, `cloudd` and `bird` are the busy
+  processes. On the install this came from they were pinning the machine at 2.6% idle while the browser
+  sat near zero. Fix it with `browser/move-chrome-profile.sh <your-profile-dir>` — it will not run while
+  the browser is open, and it deletes nothing.
 
 ---
 
