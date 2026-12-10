@@ -22,15 +22,23 @@ PROFILE="${LEFTY_CHROME_PROFILE:-$HOME/lefty/chrome-profile}"
 # on: iCloud was endlessly uploading Chrome's live Cache_Data, and because Chrome
 # rewrites those files constantly, every upload-mid-write produced a conflict copy
 # ("Cache_xxx 2"). 14,356 of them had accumulated in four profiles totalling 7.6 GB.
-# Nothing breaks loudly -- you just get a folder full of junk, a permanently busy
-# sync, and the upload bandwidth to match. The default above is outside Documents
-# for exactly this reason; this only fires if LEFTY_CHROME_PROFILE overrides it.
+#
+# That first note said "nothing breaks loudly". THAT WAS TOO KIND, and leaving it
+# unfixed proved it: on the same install 14 days later the profiles had grown to
+# 10.8 GB and the machine was unusable -- 2.6% idle CPU, load average 36, swap at
+# 7 GB of 8 GB, with the sync daemons (fileproviderd, cloudd, bird) as the top three
+# processes. It reads like the browser is the problem. It is not. Twenty minutes
+# after moving the profiles out: load 4.2, 3.5 GB of swap and 4 GB of disk back.
+#
+# The default above is outside Documents for exactly this reason; this only fires if
+# LEFTY_CHROME_PROFILE overrides it.
 case "$PROFILE" in
   "$HOME/Documents"/*|"$HOME/Desktop"/*|"$HOME/Library/Mobile Documents"/*)
     echo "WARNING: the Chrome profile is at $PROFILE, which iCloud may sync." >&2
     echo "         Chrome rewrites its cache constantly, so iCloud will generate" >&2
-    echo "         thousands of '<name> 2' conflict copies there. Move it outside" >&2
-    echo "         Documents/Desktop, or set LEFTY_CHROME_PROFILE to a local path." >&2
+    echo "         thousands of '<name> 2' conflict copies there -- and once the" >&2
+    echo "         profile is big enough, the sync daemons will eat the machine." >&2
+    echo "         Move it with:  browser/move-chrome-profile.sh \"$PROFILE\"" >&2
     echo "         See docs/icloud-conflict-copies.md" >&2
     ;;
 esac
